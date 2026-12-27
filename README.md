@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A fully typed TypeScript and Node.js client for the **Jira Cloud REST API v3**.
-It covers all 617 operations in Atlassian's official OpenAPI specification, with
+It covers all 632 operations in Atlassian's official OpenAPI specification, with
 sign-in, pagination, error handling and retries built in.
 
 - **Everything is typed.** Requests and responses use types generated from

@@ -5,6 +5,9 @@ Date (UTC): 2026-09-12. Spec pin: `openapi/jira-cloud-v3.json`
 1001.0.0-SNAPSHOT-3d120dbfd2d826e450656947143e5b8779387242,
 SHA-256 `44a651e6…ba8`, see `openapi/SOURCE.md`).
 
+> This is a dated audit. The spec was refreshed on 2026-12-27 and now has 632
+> operations; `npm run coverage` prints the current figures.
+
 ## 1. Size audit
 
 | Area | LOC |

@@ -1,15 +1,15 @@
 # ARCHITECTURE.md — Design Before Implementation
 
-Spec pin: `openapi/jira-cloud-v3.json` (421 paths, 617 operations, upstream
-`info.version` 1001.0.0-SNAPSHOT-3d120dbfd2d826e450656947143e5b8779387242,
+Spec pin: `openapi/jira-cloud-v3.json` (435 paths, 632 operations, upstream
+`info.version` 1001.0.0-SNAPSHOT-b645a4b125af27868e93be51f0205cb9f3c1026d,
 see `openapi/SOURCE.md`). Generator: `@hey-api/openapi-ts` 0.99.0 with the
-axios client. First dry generation confirms 617 exported operations.
+axios client. First dry generation confirms 632 exported operations.
 
 ## 1. What will be generated
 
 `npm run generate` produces `src/generated/` from the pinned spec, read-only:
 
-- `sdk.gen.ts` — one exported function per OpenAPI `operationId` (617 total),
+- `sdk.gen.ts` — one exported function per OpenAPI `operationId` (632 total),
   plus per-operation `Options`/`Data`/`Responses`/`Errors` types. Functions take
   `(options: { path?, query?, body?, headers?, client?, … })` and return the
   hey-api `RequestResult` (data/error union, or throwing response — see §7).
@@ -146,12 +146,12 @@ must report zero missing operations. Refresh via `npm run download-spec`.
 (`dist/index.d.ts`) from `src/index.ts`; `package.json` `exports` maps both
 with types. No CJS claim without a CJS artifact — verified with `npm pack`.
 `files` includes `dist`, `openapi` (reproducibility), and root docs. Engines:
-node ≥ 18 (global `btoa`/fetch used by generated auth/download script).
+node ≥ 22 (global `btoa`/fetch used by generated auth/download script).
 
 ## 12. How complete API coverage will be objectively verified
 
-`scripts/coverage.mjs` parses all 617 spec `operationId`s and all `export
+`scripts/coverage.mjs` parses all 632 spec `operationId`s and all `export
 const|function` names in `src/generated/sdk.gen.ts`; `npm run coverage`
 prints totals + missing list and exits non-zero on any gap. Final report must
 show total OpenAPI operations / generated / exported / missing (expected:
-617 / 617 / 617 / none). No coverage claim without this output.
+632 / 632 / 632 / none). No coverage claim without this output.

@@ -4,11 +4,11 @@ This directory pins the exact specification used to generate this SDK.
 
 - Source URL: https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json
 - Local file: `openapi/jira-cloud-v3.json`
-- Fetched at (UTC): 2026-09-12T18:28:04Z
-- Upstream `info.version`: 1001.0.0-SNAPSHOT-3d120dbfd2d826e450656947143e5b8779387242
-- SHA-256 of downloaded document: `44a651e69946782fcb943bab316bee98f5d831fb69aa9b3b0d566dade3b66ba8`
-- Paths: 421
-- Operations: 617
+- Fetched at (UTC): 2026-12-27T12:50:26.124Z
+- Upstream `info.version`: 1001.0.0-SNAPSHOT-b645a4b125af27868e93be51f0205cb9f3c1026d
+- SHA-256 of downloaded document: `79fbaba4331dd35327b3487699d0b653daab3a4169f5aa70d1e7bb2ba8602aa2`
+- Paths: 435
+- Operations: 632
 
 ## Reproduce
 
