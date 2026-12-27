@@ -105,6 +105,7 @@ import { updateJiraClient } from 'jira-cloud-v3-sdk';
 
 updateJiraClient(client, { auth: { type: 'bearer', token: rotated } });
 updateJiraClient(client, { baseUrl: 'https://other.atlassian.net' });
+updateJiraClient(client, { auth: null }); // sign out
 ```
 
 You can also pass `headers`, `timeout` (in milliseconds) and your own `axios`

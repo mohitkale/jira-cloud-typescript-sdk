@@ -137,3 +137,14 @@ independent probe against rebuilt `dist/` (redaction in both error modes,
 original error unmutated, wire still sends real credentials). `src/errors.ts`
 is 272 lines (under the ~300 guideline); `any` count still 0. Verdict
 unchanged: **PASS**.
+
+## Addendum (2026-12-27): non-critical problems 2 and 5 fixed
+
+- **Clearing credentials (problem 2):** `updateJiraClient(client, { auth: null })`
+  removes them. `auth: undefined` still leaves them unchanged. Integration tests
+  check the `Authorization` header in both cases.
+- **Base URL validation (problem 5):** `normalizeBaseUrl` now rejects anything
+  that isn't a full http(s) URL, and URLs with credentials, a query string or a
+  fragment. Error messages never repeat the value.
+
+Problem 1 is still open: the SDK has not been run against a live Jira site.

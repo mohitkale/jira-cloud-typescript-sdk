@@ -19,6 +19,29 @@ describe('normalizeBaseUrl', () => {
   it('rejects empty values', () => {
     expect(() => normalizeBaseUrl('   ')).toThrow(/baseUrl/);
   });
+
+  it('keeps a path, as OAuth and scoped tokens need', () => {
+    expect(normalizeBaseUrl('https://api.atlassian.com/ex/jira/cloud-id/')).toBe(
+      'https://api.atlassian.com/ex/jira/cloud-id',
+    );
+  });
+
+  it.each([
+    ['no scheme', 'acme.atlassian.net'],
+    ['a host and port only', 'localhost:8080'],
+    ['another scheme', 'ftp://acme.atlassian.net'],
+    ['a query string', 'https://acme.atlassian.net?x=1'],
+    ['an empty query string', 'https://acme.atlassian.net/?'],
+    ['a fragment', 'https://acme.atlassian.net/#board'],
+  ])('rejects %s', (_label, value) => {
+    expect(() => normalizeBaseUrl(value)).toThrow(/baseUrl must be a full URL/);
+  });
+
+  it('rejects credentials in the URL without repeating them', () => {
+    const attempt = () => normalizeBaseUrl('https://me:hunter2@acme.atlassian.net');
+    expect(attempt).toThrow(/JiraConfig\.auth/);
+    expect(attempt).not.toThrow(/hunter2/);
+  });
 });
 
 describe('resolveAuthCallback', () => {
