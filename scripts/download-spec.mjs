@@ -51,7 +51,8 @@ async function main() {
   const spec = JSON.parse(text);
 
   mkdirSync(dirname(specPath), { recursive: true });
-  writeFileSync(specPath, `${JSON.stringify(spec, null, 2)}\n`);
+  // Keep the exact bytes, so the SHA-256 in SOURCE.md also verifies the pinned file.
+  writeFileSync(specPath, text);
 
   const sha256 = createHash('sha256').update(text).digest('hex');
   const fetchedAt = new Date().toISOString();

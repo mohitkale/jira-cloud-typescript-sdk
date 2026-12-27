@@ -72,6 +72,17 @@ export type AddGroupBean = {
     [key: string]: unknown;
 };
 
+export type AddIssueTypesToContext = {
+    /**
+     * Whether to replace applicability with all issue types. Mutually exclusive with specific issueTypeIds. Defaults to false.
+     */
+    isAnyIssueType?: boolean;
+    /**
+     * The issue type IDs to add. Optional when isAnyIssueType is true.
+     */
+    issueTypeIds?: Array<string | null> | null;
+};
+
 /**
  * Details of notifications which should be added to the notification scheme.
  */
@@ -85,6 +96,264 @@ export type AddSecuritySchemeLevelsRequestBean = {
      */
     levels?: Array<SecuritySchemeLevelBean>;
 };
+
+export type AgentSessionModelOption = {
+    id?: string;
+    label?: string;
+};
+
+export type AgentSessionModelSelection = {
+    defaultModelId?: string;
+    options?: Array<AgentSessionModelOption>;
+    required?: boolean;
+};
+
+/**
+ * A current outstanding question. Identifiers come from the runtime; a write must recheck them before answering.
+ */
+export type AgentSessionPendingInteraction = {
+    actionName?: string;
+    canSkip?: boolean;
+    invocationId?: string;
+    messageId?: string;
+    modelSelection?: AgentSessionModelSelection;
+    prompt?: string;
+    questions?: Array<AgentSessionPendingQuestion>;
+    /**
+     * Verified repository choices. Empty means none were supplied by a verified repository lookup; it does not describe which repositories are connected.
+     */
+    repositories?: Array<AgentSessionRepositoryChoice>;
+    /**
+     * Whether this known input has an available native response transport. This is not write authorization.
+     */
+    supportedInMcp?: boolean;
+    supportedRepositoryHosts?: Array<string>;
+    surfaceId?: string;
+    type?: 'REPOSITORY_CHOICE' | 'QUESTION_SET' | 'A2UI_ACTION' | 'UNSUPPORTED';
+};
+
+export type AgentSessionPendingQuestion = {
+    allowFreeText?: boolean;
+    /**
+     * Whether the input declares multiple selection. Absent for native questions without a declared restriction; false for the single-choice A2UI component.
+     */
+    allowMultiple?: boolean | null;
+    /**
+     * Native ask\_question: zero-based question position encoded as a string. A2UI: the runtime's question ID.
+     */
+    id?: string;
+    options?: Array<AgentSessionQuestionOption>;
+    prompt?: string;
+};
+
+export type AgentSessionQuestionOption = {
+    description?: string;
+    /**
+     * Native ask\_question: zero-based option position encoded as a string. A2UI: the runtime's option ID.
+     */
+    id?: string;
+    label?: string;
+};
+
+/**
+ * Verified repository choices or selection validation for one current repository action on an agent session. Does not return conversation history or the latest reply.
+ */
+export type AgentSessionRepositories = {
+    agent?: AgentSessionRepositoriesAgent;
+    /**
+     * Canonical conversation ID.
+     */
+    conversationId?: string;
+    /**
+     * AVAILABLE: the authorized conversation and a complete visible message page were read for the current repository action. NOT\_AVAILABLE: that history could not be projected; no repository lookup ran.
+     */
+    conversationSnapshot?: 'AVAILABLE' | 'NOT_AVAILABLE';
+    /**
+     * Numeric work item ID.
+     */
+    issueId?: string;
+    /**
+     * Work item key.
+     */
+    issueKey?: string;
+    pendingInteraction?: AgentSessionPendingInteraction;
+    repositorySearch?: AgentSessionRepositorySearch;
+    repositorySelection?: AgentSessionRepositorySelection;
+    /**
+     * Current conversation state, for example INPUT\_REQUIRED.
+     */
+    state?: string | null;
+    /**
+     * CONVERSATION: state came from the current authorized conversation read. ASSOCIATION: no current conversation state was available, so public association state is shown.
+     */
+    stateSource?: 'CONVERSATION' | 'ASSOCIATION';
+};
+
+/**
+ * The agent running the session.
+ */
+export type AgentSessionRepositoriesAgent = {
+    /**
+     * Rovo agent ID.
+     */
+    agentId?: string;
+};
+
+/**
+ * The canonical repository. Present only when ACCEPTED.
+ */
+export type AgentSessionRepositoryChoice = {
+    id?: string;
+    name?: string;
+    provider?: string;
+    url?: string;
+} | null;
+
+/**
+ * Outcome of a repository suggestions or name-search lookup on the dedicated repositories resource. Verified matches are returned in pendingInteraction.repositories. A search never selects a repository.
+ */
+export type AgentSessionRepositorySearch = {
+    /**
+     * COMPLETE: all eligible candidates in this bounded DevAI response were checked; this does not mean every connected repository was enumerated. INCOMPLETE: a provider or permission lookup failed, or a known bound was reached; only verified matches are returned, so try a narrower search. NOT\_AVAILABLE: the session has no current repository question that can be answered here; no search ran.
+     */
+    status?: 'COMPLETE' | 'INCOMPLETE' | 'NOT_AVAILABLE';
+} | null;
+
+/**
+ * Validation of selectedRepositoryId against the current repository question, site and caller. Answer only when the status is ACCEPTED and the identifiers still match the question being answered.
+ */
+export type AgentSessionRepositorySelection = {
+    /**
+     * Runtime invocation ID of the validated question.
+     */
+    invocationId?: string | null;
+    /**
+     * Runtime message ID of the validated question.
+     */
+    messageId?: string | null;
+    repository?: AgentSessionRepositoryChoice;
+    /**
+     * ACCEPTED: the repository is connected to this site, offered by the question and readable by you, and any SCM Write access the question requires was confirmed. DENIED: required SCM access is missing. NOT\_FOUND: the ID is not a connected repository that this question accepts. UNAVAILABLE: access could not be verified; do not answer. NOT\_AVAILABLE: the session has no current repository question that can be answered here.
+     */
+    status?: 'ACCEPTED' | 'DENIED' | 'NOT_FOUND' | 'UNAVAILABLE' | 'NOT_AVAILABLE';
+    /**
+     * Whether the question required SCM Write access and it was confirmed for this selection.
+     */
+    writeAccessVerified?: boolean;
+} | null;
+
+/**
+ * Work items whose agent sessions to list, each paged independently.
+ */
+export type AgentSessionSearchRequest = {
+    /**
+     * Between 1 and 20 work item references. The limit applies to submitted entries, before keys and IDs that identify the same work item are combined.
+     */
+    workItems?: Array<AgentSessionSearchWorkItem>;
+};
+
+/**
+ * Agent session summaries grouped by requested work item.
+ */
+export type AgentSessionSearchResponse = {
+    /**
+     * One group per visible work item, in request order, or one error per reference that failed.
+     */
+    workItems?: Array<AgentSessionSearchWorkItemResult>;
+};
+
+/**
+ * One work item reference with optional paging.
+ */
+export type AgentSessionSearchWorkItem = {
+    /**
+     * The nextCursor returned for this work item by a previous call.
+     */
+    cursor?: string | null;
+    /**
+     * Work item key or numeric ID.
+     */
+    issueIdOrKey?: string;
+    /**
+     * Maximum associations to read for this work item, from 1 to 25. Defaults to 20.
+     */
+    limit?: number | null;
+};
+
+/**
+ * A per-work-item error inside an HTTP 200 response.
+ */
+export type AgentSessionSearchWorkItemError = {
+    /**
+     * JIRA\_WORK\_ITEM\_NOT\_VISIBLE: missing or not visible to the caller. INVALID\_PAGING\_OPTIONS: references to the same work item supplied different limits or cursors, or the cursor does not belong to this work item. AGENT\_SESSIONS\_UNAVAILABLE: sessions could not be read; retry later.
+     */
+    code?: 'JIRA_WORK_ITEM_NOT_VISIBLE' | 'INVALID_PAGING_OPTIONS' | 'AGENT_SESSIONS_UNAVAILABLE';
+    /**
+     * Error message.
+     */
+    message?: string;
+} | null;
+
+/**
+ * A page of session summaries, or an error, for one work item.
+ */
+export type AgentSessionSearchWorkItemResult = {
+    error?: AgentSessionSearchWorkItemError;
+    /**
+     * The first spelling submitted for this work item.
+     */
+    issueIdOrKey?: string;
+    /**
+     * Pass as this work item's cursor to read its next page. Absent on the final page.
+     */
+    nextCursor?: string | null;
+    /**
+     * Summaries on this page. Absent when error is set; empty when this page holds no supported sessions.
+     */
+    sessions?: Array<AgentSessionSummary> | null;
+};
+
+/**
+ * Public summary of one agent session on a work item. Contains no conversation content.
+ */
+export type AgentSessionSummary = {
+    /**
+     * Rovo agent ID.
+     */
+    agentId?: string | null;
+    /**
+     * Agent display name.
+     */
+    agentName?: string | null;
+    /**
+     * Advisory: the caller started this session and it is still running. Stopping reauthorizes when it runs.
+     */
+    canStop?: boolean;
+    /**
+     * Canonical conversation ID, accepted by the session detail operation.
+     */
+    conversationId?: string;
+    /**
+     * When the session state last changed, in ISO-8601 format.
+     */
+    lastStateChangeAt?: string | null;
+    /**
+     * When the session started, in ISO-8601 format.
+     */
+    startedAt?: string | null;
+    /**
+     * Account ID of the user who started the session.
+     */
+    startedByAccountId?: string | null;
+    /**
+     * True only when the caller started this session.
+     */
+    startedByYou?: boolean;
+    /**
+     * Current session state, for example WORKING or INPUT\_REQUIRED.
+     */
+    state?: string | null;
+} | null;
 
 /**
  * Announcement banner configuration.
@@ -591,6 +860,24 @@ export type AttachmentSettings = {
     readonly uploadLimit?: number;
 };
 
+export type AuditEntry = {
+    caller?: string;
+    createdAt?: string;
+    filterId?: string;
+    jql?: string;
+    requestUrl?: string;
+    user?: AuditUser;
+    userAgent?: string;
+    validationMessage?: string;
+};
+
+export type AuditPage = {
+    entries?: Array<AuditEntry>;
+    isLast?: boolean;
+    nextPageToken?: string;
+    nextPageURL?: string;
+};
+
 /**
  * An audit record.
  */
@@ -658,6 +945,23 @@ export type AuditRecords = {
      * The total number of audit items returned.
      */
     readonly total?: number;
+};
+
+export type AuditUser = {
+    accountId?: string;
+    active?: boolean;
+    avatarUrls?: AuditUserAvatarUrls;
+    displayName?: string;
+    key?: string;
+    name?: string;
+    self?: string;
+};
+
+export type AuditUserAvatarUrls = {
+    '16x16'?: string;
+    '24x24'?: string;
+    '32x32'?: string;
+    '48x48'?: string;
 };
 
 /**
@@ -1020,6 +1324,103 @@ export type BoardsPayload = {
 } | null;
 
 /**
+ * One agent-session invocation for an issue.
+ */
+export type BulkAgentSessionInvocation = {
+    /**
+     * Rovo agent ID.
+     */
+    agentId: string;
+    /**
+     * Numeric issue ID as a string.
+     */
+    issueId: string;
+    /**
+     * Unique per-item UUID.
+     */
+    requestId: string;
+    /**
+     * Optional prompt for this invocation.
+     */
+    userPrompt?: string | null;
+};
+
+/**
+ * An item-level error inside an HTTP 200 response.
+ */
+export type BulkAgentSessionItemError = {
+    /**
+     * Error message.
+     */
+    message?: string;
+    /**
+     * HTTP status code.
+     */
+    statusCode?: number;
+    /**
+     * Error type.
+     */
+    type?: 'AGENT_NOT_ASSIGNABLE' | 'AGENT_NOT_FOUND' | 'INVALID_REQUEST_ID' | 'ISSUE_NOT_FOUND' | 'IDEMPOTENCY_CONFLICT' | 'ISSUE_VERSION_MISSING' | 'ISSUE_ACCESS_DENIED' | 'RATE_LIMITED' | 'CONCURRENCY_SATURATED' | 'AGENT_TRIGGER_FAILED' | 'IDEMPOTENCY_ERROR' | 'PRIOR_ATTEMPT_FAILED' | 'SESSION_NOT_STARTED' | 'IN_DOUBT' | 'UNEXPECTED_ERROR';
+} | null;
+
+/**
+ * The start outcome for one invocation.
+ */
+export type BulkAgentSessionOutcome = {
+    /**
+     * The caller's Rovo agent ID.
+     */
+    agentId?: string;
+    /**
+     * Conversation ID for STARTED or ALREADY\_STARTED only.
+     */
+    conversationId?: string | null;
+    error?: BulkAgentSessionItemError;
+    /**
+     * Numeric issue ID.
+     */
+    issueId?: string;
+    /**
+     * The per-item requestId for batch; the shared clientMutationId for uniform.
+     */
+    requestId?: string;
+    /**
+     * STARTED: session started; ALREADY\_STARTED: recorded successful retry; FAILED: invocation failed; RATE\_LIMITED: admission denied; IN\_DOUBT: start could not be confirmed.
+     */
+    result?: 'STARTED' | 'ALREADY_STARTED' | 'FAILED' | 'RATE_LIMITED' | 'IN_DOUBT';
+};
+
+/**
+ * Session-start outcomes, not completion of the agent's work.
+ */
+export type BulkAgentSessionsResponse = {
+    /**
+     * Number of ALREADY\_STARTED items.
+     */
+    alreadyStartedCount?: number;
+    /**
+     * Number of FAILED and IN\_DOUBT items.
+     */
+    failedCount?: number;
+    /**
+     * Number of RATE\_LIMITED items.
+     */
+    rateLimitedCount?: number;
+    /**
+     * One outcome per requested item.
+     */
+    results?: Array<BulkAgentSessionOutcome>;
+    /**
+     * Number of STARTED items.
+     */
+    startedCount?: number;
+    /**
+     * True when startedCount or alreadyStartedCount is greater than zero. Does not indicate that every item succeeded.
+     */
+    success?: boolean;
+};
+
+/**
  * Details for changing owners of shareable entities
  */
 export type BulkChangeOwnerDetails = {
@@ -1375,6 +1776,11 @@ export type BulkPermissionsRequestBean = {
     projectPermissions?: Array<BulkProjectPermissions>;
 };
 
+export type BulkPolicyOperationResponse = {
+    failed?: Array<ProjectResult>;
+    successful?: Array<ProjectResult>;
+};
+
 /**
  * List of project permissions and the projects and issues those permissions grant access to.
  */
@@ -1411,6 +1817,10 @@ export type BulkProjectPermissions = {
     projects?: Array<number>;
 };
 
+export type BulkProjectPolicyRequest = {
+    projectIds?: Array<number>;
+};
+
 export type BulkRedactionRequest = {
     redactions?: Array<SingleRedactionRequest>;
 };
@@ -1420,6 +1830,42 @@ export type BulkRedactionResponse = {
      * Result for requested redactions
      */
     results: Array<SingleRedactionResponse>;
+};
+
+/**
+ * A batch of agent-session invocations.
+ */
+export type BulkStartAgentSessionsBatchRequest = {
+    /**
+     * Caller-supplied UUID
+     */
+    clientMutationId: string;
+    /**
+     * Between 1 and 50 invocations. Request IDs must be unique within the request.
+     */
+    invocations: Array<BulkAgentSessionInvocation>;
+};
+
+/**
+ * Start one agent across multiple issues with a shared optional prompt.
+ */
+export type BulkStartUniformAgentSessionsRequest = {
+    /**
+     * Rovo agent ID.
+     */
+    agentId: string;
+    /**
+     * Caller-supplied UUID.
+     */
+    clientMutationId: string;
+    /**
+     * Between 1 and 50 numeric issue-ID strings. IDs must be unique.
+     */
+    issueIds: Array<string>;
+    /**
+     * Optional prompt applied to every issue.
+     */
+    userPrompt?: string | null;
 };
 
 /**
@@ -2054,6 +2500,24 @@ export type Context = {
 };
 
 /**
+ * Updates for one custom field context.
+ */
+export type ContextDefaultValueUpdate = {
+    /**
+     * The ID of the context.
+     */
+    contextId: number;
+    /**
+     * The default values to update.
+     */
+    defaultValues: Array<IssueTypeDefaultValueUpdate>;
+    /**
+     * How to handle omitted defaults.
+     */
+    mode?: 'merge' | 'replace';
+};
+
+/**
  * Default values grouped by custom field context.
  */
 export type ContextDefaultValues = {
@@ -2062,7 +2526,7 @@ export type ContextDefaultValues = {
      */
     contextId: number;
     /**
-     * Per-issue-type default values for this context. May contain a single entry for unconverted contexts, or one entry per issue type for converted contexts.
+     * The base default and explicitly stored issue-type overrides for this context. Inherited defaults are not duplicated.
      */
     defaultValues?: Array<IssueTypeDefaultValue>;
 };
@@ -2476,11 +2940,11 @@ export type CreateProjectDetails = {
     /**
      * A predefined configuration for a project. The type of the `projectTemplateKey` must match with the type of the `projectTypeKey`.
      */
-    projectTemplateKey?: 'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban' | 'com.pyxis.greenhopper.jira:gh-simplified-agility-scrum' | 'com.pyxis.greenhopper.jira:gh-simplified-basic' | 'com.pyxis.greenhopper.jira:gh-simplified-kanban-classic' | 'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic' | 'com.pyxis.greenhopper.jira:gh-cross-team-template' | 'com.pyxis.greenhopper.jira:gh-cross-team-planning-template' | 'com.atlassian.servicedesk:simplified-it-service-management' | 'com.atlassian.servicedesk:simplified-it-service-management-basic' | 'com.atlassian.servicedesk:simplified-it-service-management-operations' | 'com.atlassian.servicedesk:simplified-internal-service-desk' | 'com.atlassian.servicedesk:simplified-external-service-desk' | 'com.atlassian.servicedesk:simplified-hr-service-desk' | 'com.atlassian.servicedesk:simplified-facilities-service-desk' | 'com.atlassian.servicedesk:simplified-legal-service-desk' | 'com.atlassian.servicedesk:simplified-marketing-service-desk' | 'com.atlassian.servicedesk:simplified-finance-service-desk' | 'com.atlassian.servicedesk:simplified-analytics-service-desk' | 'com.atlassian.servicedesk:simplified-design-service-desk' | 'com.atlassian.servicedesk:simplified-sales-service-desk' | 'com.atlassian.servicedesk:simplified-halp-service-desk' | 'com.atlassian.servicedesk:next-gen-it-service-desk' | 'com.atlassian.servicedesk:next-gen-hr-service-desk' | 'com.atlassian.servicedesk:next-gen-legal-service-desk' | 'com.atlassian.servicedesk:next-gen-marketing-service-desk' | 'com.atlassian.servicedesk:next-gen-facilities-service-desk' | 'com.atlassian.servicedesk:next-gen-analytics-service-desk' | 'com.atlassian.servicedesk:next-gen-finance-service-desk' | 'com.atlassian.servicedesk:next-gen-design-service-desk' | 'com.atlassian.servicedesk:next-gen-sales-service-desk' | 'com.atlassian.servicedesk:company-managed-blank-service-project' | 'com.atlassian.servicedesk:company-managed-general-service-project' | 'com.atlassian.servicedesk:team-managed-general-service-project' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-content-management' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-document-approval' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-lead-tracking' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-process-control' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-procurement' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-project-management' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-recruitment' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-task-' | 'com.atlassian.jcs:customer-service-management';
+    projectTemplateKey?: 'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban' | 'com.pyxis.greenhopper.jira:gh-simplified-agility-scrum' | 'com.pyxis.greenhopper.jira:gh-simplified-basic' | 'com.pyxis.greenhopper.jira:gh-simplified-kanban-classic' | 'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic' | 'com.pyxis.greenhopper.jira:gh-cross-team-template' | 'com.pyxis.greenhopper.jira:gh-cross-team-planning-template' | 'com.atlassian.servicedesk:simplified-it-service-management' | 'com.atlassian.servicedesk:simplified-it-service-management-basic' | 'com.atlassian.servicedesk:simplified-internal-service-desk' | 'com.atlassian.servicedesk:simplified-external-service-desk' | 'com.atlassian.servicedesk:simplified-hr-service-desk' | 'com.atlassian.servicedesk:simplified-facilities-service-desk' | 'com.atlassian.servicedesk:simplified-legal-service-desk' | 'com.atlassian.servicedesk:simplified-marketing-service-desk' | 'com.atlassian.servicedesk:simplified-finance-service-desk' | 'com.atlassian.servicedesk:simplified-analytics-service-desk' | 'com.atlassian.servicedesk:simplified-design-service-desk' | 'com.atlassian.servicedesk:simplified-sales-service-desk' | 'com.atlassian.servicedesk:simplified-halp-service-desk' | 'com.atlassian.servicedesk:next-gen-it-service-desk' | 'com.atlassian.servicedesk:next-gen-hr-service-desk' | 'com.atlassian.servicedesk:next-gen-legal-service-desk' | 'com.atlassian.servicedesk:next-gen-marketing-service-desk' | 'com.atlassian.servicedesk:next-gen-facilities-service-desk' | 'com.atlassian.servicedesk:next-gen-analytics-service-desk' | 'com.atlassian.servicedesk:next-gen-finance-service-desk' | 'com.atlassian.servicedesk:next-gen-design-service-desk' | 'com.atlassian.servicedesk:next-gen-sales-service-desk' | 'com.atlassian.servicedesk:company-managed-blank-service-project' | 'com.atlassian.servicedesk:company-managed-general-service-project' | 'com.atlassian.servicedesk:team-managed-general-service-project' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-content-management' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-document-approval' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-lead-tracking' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-process-control' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-procurement' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-project-management' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-recruitment' | 'com.atlassian.jira-core-project-templates:jira-core-simplified-task-' | 'com.atlassian.jcs:customer-service-management';
     /**
      * The [project type](https://confluence.atlassian.com/x/GwiiLQ#Jiraapplicationsoverview-Productfeaturesandprojecttypes), which defines the application-specific feature set. If you don't specify the project template you have to specify the project type.
      */
-    projectTypeKey?: 'software' | 'service_desk' | 'business';
+    projectTypeKey?: 'software' | 'service_desk' | 'business' | 'customer_service';
     /**
      * A link to information about this project, such as project documentation
      */
@@ -2522,7 +2986,7 @@ export type CreateSchedulingRequest = {
     /**
      * The inferred dates for the plan. This must be "None", "SprintDates" or "ReleaseDates".
      */
-    inferredDates?: 'None' | 'SprintDates' | 'ReleaseDates';
+    inferredDates?: 'None' | 'SprintDates' | 'ReleaseDates' | 'AnySprintDates';
     /**
      * The start date field for the plan.
      */
@@ -2661,6 +3125,8 @@ export type CustomFieldContextDefaultValue = ({
 } & CustomFieldContextDefaultValueTextField) | ({
     type: 'textarea';
 } & CustomFieldContextDefaultValueTextArea) | ({
+    type: 'longtext';
+} & CustomFieldContextDefaultValueLongText) | ({
     type: 'readonly';
 } & CustomFieldContextDefaultValueReadOnly) | ({
     type: 'version.single';
@@ -2897,7 +3363,7 @@ export type CustomFieldContextDefaultValueForgeUserField = {
      */
     contextId: string;
     type: string;
-    userFilter: UserFilter;
+    userFilter?: UserFilter;
 };
 
 /**
@@ -2912,6 +3378,21 @@ export type CustomFieldContextDefaultValueLabels = {
      * The default labels value.
      */
     labels: Array<string>;
+    type: string;
+};
+
+/**
+ * The default text for a plain text paragraph custom field.
+ */
+export type CustomFieldContextDefaultValueLongText = {
+    /**
+     * The ID of the context.
+     */
+    contextId: string;
+    /**
+     * The default text. Line breaks are preserved. The maximum length is the instance's text field character limit.
+     */
+    text?: string;
     type: string;
 };
 
@@ -2974,7 +3455,9 @@ export type CustomFieldContextDefaultValueMultipleVersionPicker = {
      */
     versionIds: Array<string>;
     /**
-     * The order the pickable versions are displayed in. If not provided, the released-first order is used. Available version orders are `"releasedFirst"` and `"unreleasedFirst"`.
+     * Legacy singular defaultValue API only. The order the pickable versions are displayed in. If not provided, the released-first order is used. Available version orders are `"releasedFirst"` and `"unreleasedFirst"`.
+     *
+     * @deprecated
      */
     versionOrder?: string;
 };
@@ -3053,7 +3536,9 @@ export type CustomFieldContextDefaultValueSingleVersionPicker = {
      */
     versionId: string;
     /**
-     * The order the pickable versions are displayed in. If not provided, the released-first order is used. Available version orders are `"releasedFirst"` and `"unreleasedFirst"`.
+     * Legacy singular defaultValue API only. The order the pickable versions are displayed in. If not provided, the released-first order is used. Available version orders are `"releasedFirst"` and `"unreleasedFirst"`.
+     *
+     * @deprecated
      */
     versionOrder?: string;
 };
@@ -3067,7 +3552,7 @@ export type CustomFieldContextDefaultValueTextArea = {
      */
     contextId: string;
     /**
-     * The default text. The maximum length is 32767 characters.
+     * The default text. The maximum length is the instance's text field character limit.
      */
     text?: string;
     type: string;
@@ -3108,6 +3593,16 @@ export type CustomFieldContextDefaultValueUrl = {
  */
 export type CustomFieldContextDefaultValueUpdate = {
     defaultValues?: Array<CustomFieldContextDefaultValue>;
+};
+
+/**
+ * Default value updates grouped by context and issue type.
+ */
+export type CustomFieldContextDefaultValuesUpdate = {
+    /**
+     * The contexts to update.
+     */
+    contexts: Array<ContextDefaultValueUpdate>;
 };
 
 /**
@@ -3163,7 +3658,7 @@ export type CustomFieldContextSingleUserPickerDefaults = {
      */
     contextId: string;
     type: string;
-    userFilter: UserFilter;
+    userFilter?: UserFilter;
 };
 
 /**
@@ -3873,6 +4368,13 @@ export type ErrorCollections = {
 
 export type ErrorMessage = {
     message?: string;
+};
+
+export type ErrorResponse = {
+    errorMessages?: Array<string>;
+    errors?: {
+        [key: string]: string;
+    };
 };
 
 export type Errors = {
@@ -5028,6 +5530,50 @@ export type ForgePanelProjectPinRequest = {
 };
 
 /**
+ * The pin status of an issue panel (added by a Forge app) for a single project.
+ */
+export type ForgePanelProjectPinStatus = {
+    /**
+     * The reason the pin status could not be read for the project. Null if the pin status was read successfully.
+     */
+    error?: string;
+    /**
+     * Whether the issue panel is currently pinned to the project.
+     */
+    pinned?: boolean;
+    /**
+     * The time the issue panel was pinned to the project, in epoch milliseconds.
+     */
+    pinnedAt?: number;
+    /**
+     * The project ID or key supplied in the request.
+     */
+    projectIdOrKey?: string;
+};
+
+export type ForgePanelProjectPinStatusRequest = {
+    /**
+     * The moduleId of the Forge panel in the format `ari:cloud:ecosystem::extension/{app-id}/{environment-id}/static/{module-key}`
+     */
+    moduleId: string;
+    /**
+     * The IDs or keys of the projects to check the issue panel pin status for.
+     */
+    projectList: Array<string>;
+};
+
+export type ForgePanelProjectPinStatusResponse = {
+    /**
+     * The moduleId of the Forge panel that was requested.
+     */
+    moduleId?: string;
+    /**
+     * The pin status of the issue panel, with one entry per requested project.
+     */
+    statuses?: Array<ForgePanelProjectPinStatus>;
+};
+
+/**
  * A group found in a search.
  */
 export type FoundGroup = {
@@ -5437,7 +5983,7 @@ export type GetSchedulingResponse = {
     /**
      * The inferred dates for the plan. This is "None", "SprintDates" or "ReleaseDates".
      */
-    inferredDates: 'None' | 'SprintDates' | 'ReleaseDates';
+    inferredDates: 'None' | 'SprintDates' | 'ReleaseDates' | 'AnySprintDates';
     /**
      * The start date field for the plan.
      */
@@ -6503,14 +7049,443 @@ export type IssueTypeCreateBean = {
  */
 export type IssueTypeDefaultValue = {
     /**
-     * True when this default value applies to every issue type covered by the context (no specific issue type). Only present when true; omitted otherwise.
+     * True when this entry is the base default scope, independently of context applicability. Only present when true; omitted otherwise.
      */
     isAnyIssueType?: boolean | null;
     /**
      * The ID of the issue type this default value applies to. Null when isAnyIssueType is true.
      */
     issueTypeId?: string | null;
-    value?: CustomFieldContextDefaultValue;
+    /**
+     * The default value, or null when unset. The shape depends on the custom field's type.
+     */
+    value?: IssueTypeDefaultValuePayload | null;
+};
+
+/**
+ * The default value for a cascading select custom field.
+ */
+export type IssueTypeDefaultValueCascadingOptionPayload = {
+    /**
+     * The ID of the default cascading option.
+     */
+    cascadingOptionId?: string;
+    /**
+     * The ID of the default option.
+     */
+    optionId: string;
+    type: 'option.cascading';
+};
+
+/**
+ * The default value for a Date custom field.
+ */
+export type IssueTypeDefaultValueDatePickerPayload = {
+    /**
+     * The default date in ISO format. Ignored if `useCurrent` is true.
+     */
+    date?: string;
+    type: 'datepicker';
+    /**
+     * Whether to use the current date.
+     */
+    useCurrent?: boolean;
+};
+
+/**
+ * The default value for a date time custom field.
+ */
+export type IssueTypeDefaultValueDateTimePickerPayload = {
+    /**
+     * The default date-time in ISO format. Ignored if `useCurrent` is true.
+     */
+    dateTime?: string;
+    type: 'datetimepicker';
+    /**
+     * Whether to use the current date.
+     */
+    useCurrent?: boolean;
+};
+
+/**
+ * Default value for a float (number) custom field.
+ */
+export type IssueTypeDefaultValueFloatPayload = {
+    /**
+     * The default floating-point number.
+     */
+    number: number;
+    type: 'float';
+};
+
+/**
+ * The default value for a Forge date custom field.
+ */
+export type IssueTypeDefaultValueForgeDateFieldPayload = {
+    /**
+     * The default date in ISO format. Ignored if `useCurrent` is true.
+     */
+    date?: string;
+    type: 'forge.date';
+    /**
+     * Whether to use the current date.
+     */
+    useCurrent?: boolean;
+};
+
+/**
+ * The default value for a Forge date time custom field.
+ */
+export type IssueTypeDefaultValueForgeDateTimeFieldPayload = {
+    /**
+     * The default date-time in ISO format. Ignored if `useCurrent` is true.
+     */
+    dateTime?: string;
+    type: 'forge.datetime';
+    /**
+     * Whether to use the current date.
+     */
+    useCurrent?: boolean;
+};
+
+/**
+ * The default value for a Forge group custom field.
+ */
+export type IssueTypeDefaultValueForgeGroupFieldPayload = {
+    /**
+     * The ID of the the default group.
+     */
+    groupId: string;
+    type: 'forge.group';
+};
+
+/**
+ * The default value for a Forge collection of groups custom field.
+ */
+export type IssueTypeDefaultValueForgeMultiGroupFieldPayload = {
+    /**
+     * The IDs of the default groups.
+     */
+    groupIds: Array<string>;
+    type: 'forge.group.list';
+};
+
+/**
+ * The default text for a Forge collection of strings custom field.
+ */
+export type IssueTypeDefaultValueForgeMultiStringFieldPayload = {
+    type: 'forge.string.list';
+    /**
+     * List of string values. The maximum length for a value is 254 characters.
+     */
+    values?: Array<string>;
+};
+
+/**
+ * Defaults for a Forge collection of users custom field.
+ */
+export type IssueTypeDefaultValueForgeMultiUserFieldPayload = {
+    /**
+     * The IDs of the default users.
+     */
+    accountIds: Array<string>;
+    type: 'forge.user.list';
+};
+
+/**
+ * Default value for a Forge number custom field.
+ */
+export type IssueTypeDefaultValueForgeNumberFieldPayload = {
+    /**
+     * The default floating-point number.
+     */
+    number: number;
+    type: 'forge.number';
+};
+
+/**
+ * The default value for a Forge object custom field.
+ */
+export type IssueTypeDefaultValueForgeObjectFieldPayload = {
+    /**
+     * The default JSON object.
+     */
+    object?: {
+        [key: string]: unknown;
+    };
+    type: 'forge.object';
+};
+
+/**
+ * The default text for a Forge string custom field.
+ */
+export type IssueTypeDefaultValueForgeStringFieldPayload = {
+    /**
+     * The default text. The maximum length is 254 characters.
+     */
+    text?: string;
+    type: 'forge.string';
+};
+
+/**
+ * Defaults for a Forge user custom field.
+ */
+export type IssueTypeDefaultValueForgeUserFieldPayload = {
+    /**
+     * The ID of the default user.
+     */
+    accountId: string;
+    type: 'forge.user';
+};
+
+/**
+ * Default value for a labels custom field.
+ */
+export type IssueTypeDefaultValueLabelsPayload = {
+    /**
+     * The default labels value.
+     */
+    labels: Array<string>;
+    type: 'labels';
+};
+
+/**
+ * The default text for a plain text paragraph custom field.
+ */
+export type IssueTypeDefaultValueLongTextPayload = {
+    /**
+     * The default text. Line breaks are preserved. The maximum length is the instance's text field character limit.
+     */
+    text?: string;
+    type: 'longtext';
+};
+
+/**
+ * The default value for a User Picker (multiple) custom field.
+ */
+export type IssueTypeDefaultValueMultiUserPickerPayload = {
+    /**
+     * The IDs of the default users.
+     */
+    accountIds: Array<string>;
+    type: 'multi.user.select';
+};
+
+/**
+ * The default value for a multiple group picker custom field.
+ */
+export type IssueTypeDefaultValueMultipleGroupPickerPayload = {
+    /**
+     * The IDs of the default groups.
+     */
+    groupIds: Array<string>;
+    type: 'grouppicker.multiple';
+};
+
+/**
+ * The default value for a multi-select custom field.
+ */
+export type IssueTypeDefaultValueMultipleOptionPayload = {
+    /**
+     * The list of IDs of the default options.
+     */
+    optionIds: Array<string>;
+    type: 'option.multiple';
+};
+
+/**
+ * The default value for a multiple version picker custom field.
+ */
+export type IssueTypeDefaultValueMultipleVersionPayload = {
+    type: 'version.multiple';
+    /**
+     * The IDs of the default versions.
+     */
+    versionIds: Array<string>;
+};
+
+/**
+ * The default value. The shape depends on the custom field's type.
+ */
+export type IssueTypeDefaultValuePayload = ({
+    type: 'option.cascading';
+} & IssueTypeDefaultValueCascadingOptionPayload) | ({
+    type: 'option.multiple';
+} & IssueTypeDefaultValueMultipleOptionPayload) | ({
+    type: 'option.single';
+} & IssueTypeDefaultValueSingleOptionPayload) | ({
+    type: 'single.user.select';
+} & IssueTypeDefaultValueSingleUserPickerPayload) | ({
+    type: 'multi.user.select';
+} & IssueTypeDefaultValueMultiUserPickerPayload) | ({
+    type: 'grouppicker.single';
+} & IssueTypeDefaultValueSingleGroupPickerPayload) | ({
+    type: 'grouppicker.multiple';
+} & IssueTypeDefaultValueMultipleGroupPickerPayload) | ({
+    type: 'datepicker';
+} & IssueTypeDefaultValueDatePickerPayload) | ({
+    type: 'datetimepicker';
+} & IssueTypeDefaultValueDateTimePickerPayload) | ({
+    type: 'url';
+} & IssueTypeDefaultValueUrlPayload) | ({
+    type: 'project';
+} & IssueTypeDefaultValueProjectPayload) | ({
+    type: 'float';
+} & IssueTypeDefaultValueFloatPayload) | ({
+    type: 'labels';
+} & IssueTypeDefaultValueLabelsPayload) | ({
+    type: 'textfield';
+} & IssueTypeDefaultValueTextFieldPayload) | ({
+    type: 'textarea';
+} & IssueTypeDefaultValueTextAreaPayload) | ({
+    type: 'longtext';
+} & IssueTypeDefaultValueLongTextPayload) | ({
+    type: 'readonly';
+} & IssueTypeDefaultValueReadOnlyPayload) | ({
+    type: 'version.single';
+} & IssueTypeDefaultValueSingleVersionPayload) | ({
+    type: 'version.multiple';
+} & IssueTypeDefaultValueMultipleVersionPayload) | ({
+    type: 'forge.string';
+} & IssueTypeDefaultValueForgeStringFieldPayload) | ({
+    type: 'forge.string.list';
+} & IssueTypeDefaultValueForgeMultiStringFieldPayload) | ({
+    type: 'forge.object';
+} & IssueTypeDefaultValueForgeObjectFieldPayload) | ({
+    type: 'forge.date';
+} & IssueTypeDefaultValueForgeDateFieldPayload) | ({
+    type: 'forge.datetime';
+} & IssueTypeDefaultValueForgeDateTimeFieldPayload) | ({
+    type: 'forge.group';
+} & IssueTypeDefaultValueForgeGroupFieldPayload) | ({
+    type: 'forge.group.list';
+} & IssueTypeDefaultValueForgeMultiGroupFieldPayload) | ({
+    type: 'forge.number';
+} & IssueTypeDefaultValueForgeNumberFieldPayload) | ({
+    type: 'forge.user';
+} & IssueTypeDefaultValueForgeUserFieldPayload) | ({
+    type: 'forge.user.list';
+} & IssueTypeDefaultValueForgeMultiUserFieldPayload);
+
+/**
+ * The default value for a project custom field.
+ */
+export type IssueTypeDefaultValueProjectPayload = {
+    /**
+     * The ID of the default project.
+     */
+    projectId: string;
+    type: 'project';
+};
+
+/**
+ * The default text for a read only custom field.
+ */
+export type IssueTypeDefaultValueReadOnlyPayload = {
+    /**
+     * The default text. The maximum length is 255 characters.
+     */
+    text?: string;
+    type: 'readonly';
+};
+
+/**
+ * The default value for a group picker custom field.
+ */
+export type IssueTypeDefaultValueSingleGroupPickerPayload = {
+    /**
+     * The ID of the the default group.
+     */
+    groupId: string;
+    type: 'grouppicker.single';
+};
+
+/**
+ * The default value for a single select custom field.
+ */
+export type IssueTypeDefaultValueSingleOptionPayload = {
+    /**
+     * The ID of the default option.
+     */
+    optionId: string;
+    type: 'option.single';
+};
+
+/**
+ * Defaults for a User Picker (single) custom field.
+ */
+export type IssueTypeDefaultValueSingleUserPickerPayload = {
+    /**
+     * The ID of the default user.
+     */
+    accountId: string;
+    type: 'single.user.select';
+};
+
+/**
+ * The default value for a version picker custom field.
+ */
+export type IssueTypeDefaultValueSingleVersionPayload = {
+    type: 'version.single';
+    /**
+     * The ID of the default version.
+     */
+    versionId: string;
+};
+
+/**
+ * The default text for a text area custom field.
+ */
+export type IssueTypeDefaultValueTextAreaPayload = {
+    /**
+     * The default text. The maximum length is the instance's text field character limit.
+     */
+    text?: string;
+    type: 'textarea';
+};
+
+/**
+ * The default text for a text custom field.
+ */
+export type IssueTypeDefaultValueTextFieldPayload = {
+    /**
+     * The default text. The maximum length is 254 characters.
+     */
+    text?: string;
+    type: 'textfield';
+};
+
+/**
+ * A default value update for one issue-type scope in a context. The value is required for set. Null clears the base default; removeOverride allows null or an omitted value. Non-null versionOrder and userFilter are unsupported. Do not set contextId inside the value; use contextId on the enclosing context update.
+ */
+export type IssueTypeDefaultValueUpdate = {
+    /**
+     * True when targeting the base default, independently of context applicability.
+     */
+    isAnyIssueType?: boolean | null;
+    /**
+     * The ID of the issue type this default value applies to.
+     */
+    issueTypeId?: string | null;
+    /**
+     * The write operation. Defaults to set when omitted or null.
+     */
+    operation?: 'set' | 'removeOverride';
+    /**
+     * The default value. The shape depends on the custom field's type.
+     */
+    value?: IssueTypeDefaultValuePayload | null;
+};
+
+/**
+ * The default value for a URL custom field.
+ */
+export type IssueTypeDefaultValueUrlPayload = {
+    type: 'url';
+    /**
+     * The default URL.
+     */
+    url: string;
 };
 
 /**
@@ -11693,6 +12668,32 @@ export type PermittedProjects = {
     readonly projects?: Array<ProjectIdentifierBean>;
 };
 
+export type PolicyApplicationViolation = {
+    entityId?: string;
+    entityName?: string;
+    entityType?: string;
+    remediationHint?: string;
+    ruleTypeId?: string;
+};
+
+export type PolicySummary = {
+    appliedProjectIds?: Array<number>;
+    id?: string;
+    isDefault?: boolean;
+    policyDescription?: string;
+    policyName?: string;
+    version?: number;
+};
+
+export type PolicySummaryResponse = {
+    isLast?: boolean;
+    maxResults?: number;
+    nextPageCursor?: string;
+    startAt?: number;
+    total?: number;
+    values?: Array<PolicySummary>;
+};
+
 /**
  * Condition group configuration for workflow transitions.
  */
@@ -12021,7 +13022,7 @@ export type Project = {
      */
     readonly projectTypeKey?: 'software' | 'service_desk' | 'business' | 'product_discovery';
     /**
-     * Map of project properties
+     * Map of project properties. Only the properties named in the request's properties query parameter are returned, so this is an empty object when that parameter is omitted.
      */
     readonly properties?: {
         [key: string]: unknown;
@@ -12592,6 +13593,12 @@ export type ProjectPinAction = {
      * The project ID or key.
      */
     projectIdOrKey: string;
+};
+
+export type ProjectResult = {
+    errors?: Array<PolicyApplicationViolation>;
+    message?: string;
+    projectId?: number;
 };
 
 /**
@@ -14154,6 +15161,10 @@ export type ServerInformation = {
      */
     displayUrl?: string;
     /**
+     * The display URL of the CSM support site.
+     */
+    displayUrlCSMHelpSeeker?: string;
+    /**
      * The display URL of Confluence.
      */
     displayUrlConfluence?: string;
@@ -14273,6 +15284,10 @@ export type SetDefaultResolutionRequest = {
      * The ID of the new default issue resolution. Must be an existing ID or null. Setting this to null erases the default resolution setting.
      */
     id: string;
+};
+
+export type SetProjectPoliciesRequest = {
+    policyIds?: Array<string>;
 };
 
 /**
@@ -14490,6 +15505,27 @@ export type SoftwareNavigationInfo = {
     boardName?: string;
     simpleBoard?: boolean;
     totalBoardsInProject?: number;
+};
+
+export type StatePolicyDocument = {
+    id?: string;
+    isDefault?: boolean;
+    policyDescription?: string;
+    policyName?: string;
+    rulesByDomain?: {
+        [key: string]: Array<StatePolicyRule>;
+    };
+    version?: number;
+};
+
+export type StatePolicyRule = {
+    description?: string;
+    domain?: string;
+    properties?: {
+        [key: string]: unknown;
+    };
+    ruleId?: string;
+    ruleTypeId?: string;
 };
 
 /**
@@ -16348,6 +17384,8 @@ export type UserDetails = {
 
 /**
  * Filter for a User Picker (single) custom field.
+ *
+ * @deprecated
  */
 export type UserFilter = {
     /**
@@ -16481,6 +17519,10 @@ export type UserPickerUser = {
      * This property is no longer available . See the [deprecation notice](https://developer.atlassian.com/cloud/jira/platform/deprecation-notice-user-privacy-api-migration-guide/) for details.
      */
     name?: string;
+};
+
+export type ValidatePolicyRequest = {
+    policyIds?: Array<string>;
 };
 
 /**
@@ -16998,6 +18040,24 @@ export type WorkflowCapabilityPayload = {
 } | null;
 
 /**
+ * A description of the changes that a workflow update made, provided by a user.
+ */
+export type WorkflowChangeSummary = {
+    /**
+     * The workflow version that the update was made from.
+     */
+    fromVersion?: number;
+    /**
+     * The description of the changes.
+     */
+    summary?: string;
+    /**
+     * The timestamp when the description was last written.
+     */
+    writtenAt?: string;
+};
+
+/**
  * A compound workflow transition rule condition. This object returns `nodeType` as `compound`.
  */
 export type WorkflowCompoundCondition = {
@@ -17020,6 +18080,24 @@ export type WorkflowCondition = ({
 } & WorkflowSimpleCondition) | ({
     nodeType: 'compound';
 } & WorkflowCompoundCondition);
+
+/**
+ * The copy workflow payload.
+ */
+export type WorkflowCopyRequest = {
+    /**
+     * The description of the new workflow to create. Defaults to an empty description.
+     */
+    description?: string;
+    /**
+     * The ID of the workflow to copy.
+     */
+    workflowId: string;
+    /**
+     * The name of the new workflow to create.
+     */
+    workflowName: string;
+};
 
 /**
  * The details of the workflows to create.
@@ -17083,6 +18161,10 @@ export type WorkflowCreateValidateRequest = {
  * The workflow stored for the specified version.
  */
 export type WorkflowDocumentDto = {
+    /**
+     * The description of the changes made by the update that created this workflow version. This is omitted if no description was provided.
+     */
+    changeSummary?: WorkflowChangeSummary;
     created?: string;
     description?: string;
     id?: string;
@@ -17151,6 +18233,10 @@ export type WorkflowElementReference = {
  */
 export type WorkflowHistoryItemDto = {
     /**
+     * The description of the changes made by the update that created this workflow version. This is omitted if no description was provided, or if the version is an intermediate workflow state.
+     */
+    changeSummary?: WorkflowChangeSummary;
+    /**
      * Whether the version is an intermediate workflow state, sometimes created during workflow updates.
      */
     isIntermediate?: boolean;
@@ -17199,10 +18285,6 @@ export type WorkflowHistoryReadResponseDto = {
  * Properties that identify a workflow.
  */
 export type WorkflowId = {
-    /**
-     * **Deprecated:** Whether the workflow is in the draft state. The 'draft' parameter will be removed from this API on [November 2, 2026](https://developer.atlassian.com/cloud/jira/platform/changelog/#CHANGE-3147).
-     */
-    draft?: boolean;
     /**
      * The name of the workflow.
      */
@@ -18262,6 +19344,10 @@ export type WorkflowTrigger = {
  * The details of the workflows to update.
  */
 export type WorkflowUpdate = {
+    /**
+     * A description of the changes made by this update, shown against the new version in the workflow's history. It can't contain control characters, and a blank value is treated as not provided.
+     */
+    changeSummary?: string | null;
     /**
      * The mapping of old to new status ID.
      */
@@ -21646,6 +22732,113 @@ export type TargetToSourcesMappingWritable = {
     targetStatus?: Array<TargetStatus> | null;
 };
 
+export type StartBatchData = {
+    body: BulkStartAgentSessionsBatchRequest;
+    path?: never;
+    query?: never;
+    url: '/rest/api/3/agents/bulk/invoke/batch';
+};
+
+export type StartBatchErrors = {
+    /**
+     * Returned if the request is invalid.
+     */
+    400: ErrorCollection;
+    /**
+     * Returned if authentication credentials are incorrect or missing.
+     */
+    401: ErrorCollection;
+    /**
+     * Returned if the user does not have the required product access or global bulk change permission.
+     */
+    403: ErrorCollection;
+    /**
+     * Returned if rate limiting rejects the request.
+     */
+    429: ErrorCollection;
+};
+
+export type StartBatchError = StartBatchErrors[keyof StartBatchErrors];
+
+export type StartBatchResponses = {
+    /**
+     * Returned if the request is successful.
+     */
+    200: BulkAgentSessionsResponse;
+};
+
+export type StartBatchResponse = StartBatchResponses[keyof StartBatchResponses];
+
+export type StartUniformData = {
+    body: BulkStartUniformAgentSessionsRequest;
+    path?: never;
+    query?: never;
+    url: '/rest/api/3/agents/bulk/invoke/uniform';
+};
+
+export type StartUniformErrors = {
+    /**
+     * Returned if the request is invalid.
+     */
+    400: ErrorCollection;
+    /**
+     * Returned if authentication credentials are incorrect or missing.
+     */
+    401: ErrorCollection;
+    /**
+     * Returned if the user does not have the required product access or global bulk change permission.
+     */
+    403: ErrorCollection;
+    /**
+     * Returned if rate limiting rejects the request.
+     */
+    429: ErrorCollection;
+};
+
+export type StartUniformError = StartUniformErrors[keyof StartUniformErrors];
+
+export type StartUniformResponses = {
+    /**
+     * Returned if the request is successful.
+     */
+    200: BulkAgentSessionsResponse;
+};
+
+export type StartUniformResponse = StartUniformResponses[keyof StartUniformResponses];
+
+export type SearchAgentSessionsData = {
+    body: AgentSessionSearchRequest;
+    path?: never;
+    query?: never;
+    url: '/rest/api/3/agents/sessions/search';
+};
+
+export type SearchAgentSessionsErrors = {
+    /**
+     * Returned if the batch is invalid.
+     */
+    400: ErrorCollection;
+    /**
+     * Returned if authentication credentials are incorrect or missing.
+     */
+    401: ErrorCollection;
+    /**
+     * Returned if agent sessions are temporarily unavailable.
+     */
+    503: unknown;
+};
+
+export type SearchAgentSessionsError = SearchAgentSessionsErrors[keyof SearchAgentSessionsErrors];
+
+export type SearchAgentSessionsResponses = {
+    /**
+     * Returned if the request is valid, including when some work items return an error.
+     */
+    200: AgentSessionSearchResponse;
+};
+
+export type SearchAgentSessionsResponse = SearchAgentSessionsResponses[keyof SearchAgentSessionsResponses];
+
 export type GetBannerData = {
     body?: never;
     path?: never;
@@ -23526,7 +24719,7 @@ export type UpdateFieldsAssociatedWithSchemesData = {
 
 export type UpdateFieldsAssociatedWithSchemesErrors = {
     /**
-     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or field IDs, returns failure details.
+     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or field IDs, returns failure details. Also returned if the request body exceeds its limits (for example, more than 100 fields), with an error such as "The fieldIds must contain no more than 100 items."
      */
     400: FieldSchemeToFieldsResponse;
     /**
@@ -23569,7 +24762,7 @@ export type RemoveFieldAssociationSchemeItemParametersData = {
 
 export type RemoveFieldAssociationSchemeItemParametersErrors = {
     /**
-     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or project IDs, returns failure details.
+     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or project IDs, returns failure details. Also returned if the request body exceeds its limit of 100 parameter removals, with the error "Request exceeds maximum number of parameters that can be removed 100".
      */
     400: ErrorCollections;
     /**
@@ -23615,7 +24808,7 @@ export type UpdateFieldAssociationSchemeItemParametersData = {
 
 export type UpdateFieldAssociationSchemeItemParametersErrors = {
     /**
-     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or field IDs, returns failure details.
+     * Returned if the request is invalid. If request is malformed, returns a collection of errors. If request is well-formed but contains invalid scheme or field IDs, returns failure details. Also returned if the request body exceeds its limits (for example, more than 100 fields), with an error such as "The fieldIds must contain no more than 100 items."
      */
     400: UpdateFieldSchemeParametersResponse;
     /**
@@ -24019,6 +25212,10 @@ export type SearchFieldAssociationSchemeProjectsData = {
          * The project Ids to filter by, if empty then all projects belonging to a field association scheme will be returned
          */
         projectId?: Array<number>;
+        /**
+         * Filters results to projects whose name, key or id contains the query, ignoring case.
+         */
+        query?: string;
     };
     url: '/rest/api/3/config/fieldschemes/{id}/projects';
 };
@@ -25700,7 +26897,7 @@ export type GetDefaultValuesData = {
 
 export type GetDefaultValuesErrors = {
     /**
-     * Returned if one or more of the field's contexts have different default values per issue type, which this endpoint cannot represent. Use `GET /rest/api/3/field/{fieldId}/context/defaultvalues` instead.
+     * Returned if the request is invalid or the field type is unsupported.
      */
     400: unknown;
     /**
@@ -25778,7 +26975,7 @@ export type GetContextDefaultValuesData = {
          */
         contextId?: Array<number>;
         /**
-         * The IDs of the issue types to restrict the returned per-issue-type default values to. If omitted, default values for every issue type are returned. This filter never removes the catch-all `isAnyIssueType` entry of a context.
+         * The IDs of the issue types whose stored overrides are returned. If omitted, all stored overrides are returned. Each returned context includes its base default regardless of this filter.
          */
         issueTypeId?: Array<string>;
         /**
@@ -25795,11 +26992,15 @@ export type GetContextDefaultValuesData = {
 
 export type GetContextDefaultValuesErrors = {
     /**
+     * Returned if the request is invalid or the field type does not support retrieving default values.
+     */
+    400: unknown;
+    /**
      * Returned if the authentication credentials are incorrect or missing.
      */
     401: unknown;
     /**
-     * Returned if the user does not have the required permissions.
+     * Returned if the user does not have the required permissions, or the feature is not enabled for the tenant.
      */
     403: unknown;
     /**
@@ -25816,6 +27017,47 @@ export type GetContextDefaultValuesResponses = {
 };
 
 export type GetContextDefaultValuesResponse = GetContextDefaultValuesResponses[keyof GetContextDefaultValuesResponses];
+
+export type SetContextDefaultValuesData = {
+    /**
+     * The default values to update.
+     */
+    body: CustomFieldContextDefaultValuesUpdate;
+    path: {
+        /**
+         * The ID of the custom field, for example `customfield_10000`.
+         */
+        fieldId: string;
+    };
+    query?: never;
+    url: '/rest/api/3/field/{fieldId}/context/defaultValues';
+};
+
+export type SetContextDefaultValuesErrors = {
+    /**
+     * Returned if the request, issue type, or default value is invalid, or the field type is unsupported.
+     */
+    400: unknown;
+    /**
+     * Returned if the authentication credentials are incorrect or missing.
+     */
+    401: unknown;
+    /**
+     * Returned if the user cannot administer the custom field, or the feature is not enabled for the tenant.
+     */
+    403: unknown;
+    /**
+     * Returned if the custom field, a context, or a referenced option, user, group, project, or version is not found. An option from another context is treated as not found.
+     */
+    404: unknown;
+};
+
+export type SetContextDefaultValuesResponses = {
+    /**
+     * Returned if all default values were updated successfully.
+     */
+    204: unknown;
+};
 
 export type GetIssueTypeMappingsForContextsData = {
     body?: never;
@@ -26048,7 +27290,7 @@ export type UpdateCustomFieldContextResponses = {
 };
 
 export type AddIssueTypesToContextData = {
-    body: IssueTypeIds;
+    body: AddIssueTypesToContext;
     path: {
         /**
          * The ID of the custom field.
@@ -26153,6 +27395,10 @@ export type GetOptionsForContextData = {
          */
         optionId?: number;
         /**
+         * Case-insensitive literal substring of the option value. Blank queries do not filter. Combined with optionId and onlyOptions before pagination; totals count matching options.
+         */
+        query?: string;
+        /**
          * Whether only options are returned.
          */
         onlyOptions?: boolean;
@@ -26229,7 +27475,13 @@ export type CreateCustomFieldOptionErrors = {
      * Returned if the custom field is not found or the context doesn't match the custom field.
      */
     404: unknown;
+    /**
+     * Returned if creating the options would exceed the maximum number of options allowed for the custom field.
+     */
+    422: LimitExceededResponseBean;
 };
+
+export type CreateCustomFieldOptionError = CreateCustomFieldOptionErrors[keyof CreateCustomFieldOptionErrors];
 
 export type CreateCustomFieldOptionResponses = {
     /**
@@ -27947,7 +29199,7 @@ export type DeleteFilterData = {
 
 export type DeleteFilterErrors = {
     /**
-     * Returned if the filter is not found.
+     * Returned if the filter is not found or is used by a board.
      */
     400: unknown;
     /**
@@ -28129,7 +29381,7 @@ export type GetColumnsResponse = GetColumnsResponses[keyof GetColumnsResponses];
 
 export type SetColumnsData = {
     /**
-     * The IDs of the fields to set as columns. In the form data, specify each field as `columns=id`, where `id` is the *id* of a field (as seen in the response for [Get fields](#api-rest-api-<ver>-field-get)). For example, `columns=summary`.
+     * The IDs of the fields to set as columns, specified in the `columns` array of the JSON request body, where each entry is the *id* of a field (as seen in the response for [Get fields](#api-rest-api-<ver>-field-get)). For example, `{"columns": ["summary"]}`.
      */
     body: ColumnRequestBody;
     path: {
@@ -28473,6 +29725,42 @@ export type BulkPinUnpinProjectsAsyncResponses = {
 };
 
 export type BulkPinUnpinProjectsAsyncResponse = BulkPinUnpinProjectsAsyncResponses[keyof BulkPinUnpinProjectsAsyncResponses];
+
+export type GetBulkPinStatusData = {
+    /**
+     * Forge module ID and the list of projects to check.
+     */
+    body: ForgePanelProjectPinStatusRequest;
+    path?: never;
+    query?: never;
+    url: '/rest/api/3/forge/panel/action/bulk/status';
+};
+
+export type GetBulkPinStatusErrors = {
+    /**
+     * Returned if the request body is invalid.
+     */
+    400: ErrorCollection;
+    /**
+     * Returned if the user does not have permission to administer Jira.
+     */
+    403: ErrorCollection;
+    /**
+     * Returned if the pin status could not be read (server error).
+     */
+    500: ErrorCollection;
+};
+
+export type GetBulkPinStatusError = GetBulkPinStatusErrors[keyof GetBulkPinStatusErrors];
+
+export type GetBulkPinStatusResponses = {
+    /**
+     * Returned if the request is successful.
+     */
+    200: ForgePanelProjectPinStatusResponse;
+};
+
+export type GetBulkPinStatusResponse = GetBulkPinStatusResponses[keyof GetBulkPinStatusResponses];
 
 export type RemoveGroupData = {
     body?: never;
@@ -28980,6 +30268,54 @@ export type GetLicenseResponses = {
 
 export type GetLicenseResponse = GetLicenseResponses[keyof GetLicenseResponses];
 
+export type GetAuditEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The optional external account ID used to restrict the entries returned.
+         */
+        userAccountId?: string;
+        /**
+         * The token returned by a previous response to retrieve the next page.
+         */
+        nextPageToken?: string;
+        /**
+         * The maximum number of entries to return, from 1 to 100 and defaulting to 50.
+         */
+        maxResults?: number;
+    };
+    url: '/rest/api/3/invalid-jqls-access-log';
+};
+
+export type GetAuditEntriesErrors = {
+    /**
+     * Returned when `maxResults` is outside the permitted range or the next page token is invalid.
+     */
+    400: unknown;
+    /**
+     * Returned when the caller is not authenticated.
+     */
+    401: unknown;
+    /**
+     * Returned when the caller is not a Jira administrator or the site is on the Free plan.
+     */
+    403: unknown;
+    /**
+     * Returned when invalid JQL audit logging is not enabled for the site yet.
+     */
+    404: unknown;
+};
+
+export type GetAuditEntriesResponses = {
+    /**
+     * Returned when the request is successful.
+     */
+    200: AuditPage;
+};
+
+export type GetAuditEntriesResponse = GetAuditEntriesResponses[keyof GetAuditEntriesResponses];
+
 export type CreateIssueData = {
     body: IssueUpdateDetailsWritable;
     path?: never;
@@ -28988,6 +30324,10 @@ export type CreateIssueData = {
          * Whether the project in which the issue is created is added to the user's **Recently viewed** project list, as shown under **Projects** in Jira. When provided, the issue type and request type are added to the user's history for a project. These values are then used to provide defaults on the issue create screen.
          */
         updateHistory?: boolean;
+        /**
+         * EXPERIMENTAL. Whether you prefer errors that relate to a field to be returned as field errors (`errors`) rather than as general errors (`errorMessages`). A response can contain both kinds of error, regardless of what this is set to. When this is `true`, more errors are returned as field errors, and which errors are field errors and which are general errors isn't part of the contract and can change without notice.
+         */
+        preferFieldAssociatedErrors?: boolean;
     };
     url: '/rest/api/3/issue';
 };
@@ -29830,6 +31170,59 @@ export type EditIssueResponses = {
      */
     204: unknown;
 };
+
+export type GetRepositoriesData = {
+    body?: never;
+    path: {
+        issueIdOrKey: string;
+        conversationId: string;
+    };
+    query?: {
+        /**
+         * a repository name, such as `octo-org/payments-api`, to find among the connected repositories you can read. At most 200 characters.
+         */
+        repositorySearch?: string;
+        /**
+         * the stable ID of a repository returned by a search, to validate before answering. Requires `repositorySearch` with the selected repository's name as a lookup hint.
+         */
+        selectedRepositoryId?: string;
+    };
+    url: '/rest/api/3/issue/{issueIdOrKey}/agents/sessions/{conversationId}/repositories';
+};
+
+export type GetRepositoriesErrors = {
+    /**
+     * Returned if the conversation ID is not a UUID, or a repository parameter is blank, malformed or combined incorrectly.
+     */
+    400: ErrorCollection;
+    /**
+     * Returned if authentication credentials are incorrect or missing.
+     */
+    401: ErrorCollection;
+    /**
+     * Returned if you did not start the session or no longer have agent or conversation access.
+     */
+    403: ErrorCollection;
+    /**
+     * Returned if the work item is missing or not visible, the session is not active on this work item, or repository replies are disabled.
+     */
+    404: ErrorCollection;
+    /**
+     * Returned if agent sessions are temporarily unavailable.
+     */
+    503: unknown;
+};
+
+export type GetRepositoriesError = GetRepositoriesErrors[keyof GetRepositoriesErrors];
+
+export type GetRepositoriesResponses = {
+    /**
+     * Returned if the request is successful.
+     */
+    200: AgentSessionRepositories;
+};
+
+export type GetRepositoriesResponse = GetRepositoriesResponses[keyof GetRepositoriesResponses];
 
 export type AssignIssueData = {
     /**
@@ -30797,7 +32190,12 @@ export type DoTransitionData = {
          */
         issueIdOrKey: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * EXPERIMENTAL. Whether you prefer errors that relate to a field to be returned as field errors (`errors`) rather than as general errors (`errorMessages`). A response can contain both kinds of error, regardless of what this is set to. When this is `true`, more errors are returned as field errors, and which errors are field errors and which are general errors isn't part of the contract and can change without notice.
+         */
+        preferFieldAssociatedErrors?: boolean;
+    };
     url: '/rest/api/3/issue/{issueIdOrKey}/transitions';
 };
 
@@ -30947,6 +32345,10 @@ export type AddVoteErrors = {
      * *  the issue is not found.
      */
     404: unknown;
+    /**
+     * Returned if the per-issue voter limit of 50,000 has been reached.
+     */
+    413: unknown;
 };
 
 export type AddVoteResponses = {
@@ -31073,7 +32475,7 @@ export type AddWatcherErrors = {
 
 export type AddWatcherResponses = {
     /**
-     * Returned if the request is successful.
+     * Returned if the request is successful, including when the user is already a watcher of the issue.
      */
     204: unknown;
 };
@@ -32116,7 +33518,7 @@ export type CreateIssueSecuritySchemeData = {
 
 export type CreateIssueSecuritySchemeErrors = {
     /**
-     * Returned if the request is invalid.
+     * Returned if the request is invalid, including when a `groupCF` member references a custom field type deprecated for group grants.
      */
     400: ErrorCollection;
     /**
@@ -32127,6 +33529,10 @@ export type CreateIssueSecuritySchemeErrors = {
      * Returned if the user doesn't have the necessary permission.
      */
     403: ErrorCollection;
+    /**
+     * Returned if the number of issue security levels requested exceeds the limit for an issue security scheme.
+     */
+    422: LimitExceededResponseBean;
 };
 
 export type CreateIssueSecuritySchemeError = CreateIssueSecuritySchemeErrors[keyof CreateIssueSecuritySchemeErrors];
@@ -32610,7 +34016,7 @@ export type AddSecurityLevelData = {
 
 export type AddSecurityLevelErrors = {
     /**
-     * Returned if the request is invalid.
+     * Returned if the request is invalid, including when a `groupCF` member references a custom field type deprecated for group grants.
      */
     400: ErrorCollection;
     /**
@@ -32748,7 +34154,7 @@ export type AddSecurityLevelMembersData = {
 
 export type AddSecurityLevelMembersErrors = {
     /**
-     * Returned if the request is invalid.
+     * Returned if the request is invalid, including when a `groupCF` member references a custom field type deprecated for group grants.
      */
     400: ErrorCollection;
     /**
@@ -32863,7 +34269,7 @@ export type CreateIssueTypeErrors = {
      */
     403: unknown;
     /**
-     * Returned if the issue type name is in use.
+     * Returned if the issue type name is in use or creation conflicts with another request.
      */
     409: unknown;
 };
@@ -34278,6 +35684,10 @@ export type GetFieldAutoCompleteForQueryStringData = {
          * The partial predicate item name entered by the user.
          */
         predicateValue?: string;
+        /**
+         * EXPERIMENTAL. A hint for the maximum number of suggestions to return. Capped at 50 and may be ignored, in which case the default of 15 is used.
+         */
+        maxResults?: number;
     };
     url: '/rest/api/3/jql/autocompletedata/suggestions';
 };
@@ -34581,6 +35991,14 @@ export type GetAllLabelsData = {
          * The maximum number of items to return per page.
          */
         maxResults?: number;
+        /**
+         * Case-insensitive prefix used to filter labels before pagination.
+         */
+        query?: string;
+        /**
+         * RECENT\_PROJECTS or ALL\_BROWSEABLE\_PROJECTS. Omitted scope retains the unbounded search. Blank or unrecognised values use ALL\_BROWSEABLE\_PROJECTS.
+         */
+        scope?: string;
     };
     url: '/rest/api/3/label';
 };
@@ -35397,7 +36815,7 @@ export type CreatePermissionSchemeData = {
 
 export type CreatePermissionSchemeErrors = {
     /**
-     * Returned if the request is invalid.
+     * Returned if the request is invalid, including when a group custom field grant references a custom field type deprecated for group grants.
      */
     400: unknown;
     /**
@@ -35408,7 +36826,13 @@ export type CreatePermissionSchemeErrors = {
      * Returned if the user does not have the necessary permission or the feature is not available in the Jira plan.
      */
     403: unknown;
+    /**
+     * Returned if the limit on grants per permission is breached while creating the new permission scheme. The limit applies to each permission separately rather than to the scheme as a whole, and the response body identifies the permission that breached it. No permission scheme is created.
+     */
+    422: LimitExceededResponseBean;
 };
+
+export type CreatePermissionSchemeError = CreatePermissionSchemeErrors[keyof CreatePermissionSchemeErrors];
 
 export type CreatePermissionSchemeResponses = {
     /**
@@ -35525,6 +36949,10 @@ export type UpdatePermissionSchemeData = {
 
 export type UpdatePermissionSchemeErrors = {
     /**
+     * Returned if the request is invalid, including when a new group custom field grant references a custom field type deprecated for group grants.
+     */
+    400: unknown;
+    /**
      * Returned if the authentication credentials are incorrect or missing.
      */
     401: unknown;
@@ -35629,7 +37057,7 @@ export type CreatePermissionGrantData = {
 
 export type CreatePermissionGrantErrors = {
     /**
-     * Returned if the value for expand is invalid or the same permission grant is present.
+     * Returned if the value for expand is invalid, the same permission grant is present, or a group custom field grant references a custom field type deprecated for group grants.
      */
     400: unknown;
     /**
@@ -36466,6 +37894,321 @@ export type TrashPlanResponses = {
     204: unknown;
 };
 
+export type ListPoliciesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * legacy 0-based offset (default 0); only 0 is accepted in cursor mode
+         */
+        startAt?: number;
+        /**
+         * the maximum number of items to return per page (default 50; cursor max 50)
+         */
+        maxResults?: number;
+        /**
+         * opaque cursor returned by the previous page, absent for the first page
+         */
+        cursor?: string;
+    };
+    url: '/rest/api/3/policies';
+};
+
+export type ListPoliciesErrors = {
+    /**
+     * 400 response
+     */
+    400: ErrorResponse;
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 500 response
+     */
+    500: ErrorResponse;
+};
+
+export type ListPoliciesError = ListPoliciesErrors[keyof ListPoliciesErrors];
+
+export type ListPoliciesResponses = {
+    /**
+     * 200 response
+     */
+    200: PolicySummaryResponse;
+};
+
+export type ListPoliciesResponse = ListPoliciesResponses[keyof ListPoliciesResponses];
+
+export type GetPolicyStateData = {
+    body?: never;
+    path: {
+        /**
+         * project ID or project key
+         */
+        projectIdOrKey: string;
+    };
+    query?: never;
+    url: '/rest/api/3/policies/project/{projectIdOrKey}';
+};
+
+export type GetPolicyStateErrors = {
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+};
+
+export type GetPolicyStateError = GetPolicyStateErrors[keyof GetPolicyStateErrors];
+
+export type GetPolicyStateResponses = {
+    /**
+     * 200 response
+     */
+    200: Array<StatePolicyDocument>;
+};
+
+export type GetPolicyStateResponse = GetPolicyStateResponses[keyof GetPolicyStateResponses];
+
+export type SetProjectPoliciesData = {
+    /**
+     * the request containing the full set of policy IDs to assign
+     */
+    body: SetProjectPoliciesRequest;
+    path: {
+        /**
+         * project ID or project key
+         */
+        projectIdOrKey: string;
+    };
+    query?: never;
+    url: '/rest/api/3/policies/project/{projectIdOrKey}/policies';
+};
+
+export type SetProjectPoliciesErrors = {
+    /**
+     * 400 response
+     */
+    400: ErrorResponse;
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+    /**
+     * 409 response
+     */
+    409: Array<PolicyApplicationViolation>;
+};
+
+export type SetProjectPoliciesError = SetProjectPoliciesErrors[keyof SetProjectPoliciesErrors];
+
+export type SetProjectPoliciesResponses = {
+    /**
+     * 200 response
+     */
+    200: unknown;
+};
+
+export type GetProjectRulesData = {
+    body?: never;
+    path: {
+        /**
+         * project ID or project key
+         */
+        projectIdOrKey: string;
+    };
+    query?: {
+        /**
+         * the set of rule type IDs to query
+         */
+        ruleTypeIds?: Array<string>;
+    };
+    url: '/rest/api/3/policies/project/{projectIdOrKey}/rules';
+};
+
+export type GetProjectRulesErrors = {
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectRulesError = GetProjectRulesErrors[keyof GetProjectRulesErrors];
+
+export type GetProjectRulesResponses = {
+    /**
+     * 200 response
+     */
+    200: Array<StatePolicyRule>;
+};
+
+export type GetProjectRulesResponse = GetProjectRulesResponses[keyof GetProjectRulesResponses];
+
+export type ValidatePolicyApplicationData = {
+    /**
+     * the validation request containing policy IDs to check
+     */
+    body: ValidatePolicyRequest;
+    path: {
+        /**
+         * project ID or project key
+         */
+        projectIdOrKey: string;
+    };
+    query?: never;
+    url: '/rest/api/3/policies/project/{projectIdOrKey}/validate';
+};
+
+export type ValidatePolicyApplicationErrors = {
+    /**
+     * 400 response
+     */
+    400: ErrorResponse;
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+    /**
+     * 409 response
+     */
+    409: Array<PolicyApplicationViolation>;
+};
+
+export type ValidatePolicyApplicationError = ValidatePolicyApplicationErrors[keyof ValidatePolicyApplicationErrors];
+
+export type ValidatePolicyApplicationResponses = {
+    /**
+     * 200 response
+     */
+    200: unknown;
+};
+
+export type AddPolicyToProjectsData = {
+    /**
+     * the request containing the list of project IDs
+     */
+    body: BulkProjectPolicyRequest;
+    path: {
+        /**
+         * the policy ID to add
+         */
+        policyId: string;
+    };
+    query?: never;
+    url: '/rest/api/3/policies/{policyId}/apply';
+};
+
+export type AddPolicyToProjectsErrors = {
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+    /**
+     * 409 response
+     */
+    409: BulkPolicyOperationResponse;
+};
+
+export type AddPolicyToProjectsError = AddPolicyToProjectsErrors[keyof AddPolicyToProjectsErrors];
+
+export type AddPolicyToProjectsResponses = {
+    /**
+     * 200 response
+     */
+    200: BulkPolicyOperationResponse;
+};
+
+export type AddPolicyToProjectsResponse = AddPolicyToProjectsResponses[keyof AddPolicyToProjectsResponses];
+
+export type RemovePolicyFromProjectsData = {
+    /**
+     * the request containing the list of project IDs
+     */
+    body: BulkProjectPolicyRequest;
+    path: {
+        /**
+         * the policy ID to remove
+         */
+        policyId: string;
+    };
+    query?: never;
+    url: '/rest/api/3/policies/{policyId}/remove';
+};
+
+export type RemovePolicyFromProjectsErrors = {
+    /**
+     * 401 response
+     */
+    401: ErrorResponse;
+    /**
+     * 403 response
+     */
+    403: ErrorResponse;
+    /**
+     * 404 response
+     */
+    404: ErrorResponse;
+    /**
+     * 409 response
+     */
+    409: BulkPolicyOperationResponse;
+};
+
+export type RemovePolicyFromProjectsError = RemovePolicyFromProjectsErrors[keyof RemovePolicyFromProjectsErrors];
+
+export type RemovePolicyFromProjectsResponses = {
+    /**
+     * 200 response
+     */
+    200: BulkPolicyOperationResponse;
+};
+
+export type RemovePolicyFromProjectsResponse = RemovePolicyFromProjectsResponses[keyof RemovePolicyFromProjectsResponses];
+
 export type GetPrioritiesData = {
     body?: never;
     path?: never;
@@ -36509,6 +38252,10 @@ export type CreatePriorityErrors = {
      * Returned if the user doesn't have the necessary permission.
      */
     403: ErrorCollection;
+    /**
+     * Returned if the priority can't be added to the default priority scheme because that scheme has reached the maximum number of priorities.
+     */
+    422: LimitExceededResponseBean;
 };
 
 export type CreatePriorityError = CreatePriorityErrors[keyof CreatePriorityErrors];
@@ -36676,9 +38423,13 @@ export type DeletePriorityErrors = {
      */
     404: ErrorCollection;
     /**
-     * Returned if a task to delete the issue priority is already running.
+     * Returned if the priority is still in use or a task to delete it is already running.
      */
     409: ErrorCollection;
+    /**
+     * Returned if priority usage cannot be checked.
+     */
+    503: ErrorCollection;
 };
 
 export type DeletePriorityError = DeletePriorityErrors[keyof DeletePriorityErrors];
@@ -37209,6 +38960,15 @@ export type CreateProjectWithCustomTemplateData = {
     url: '/rest/api/3/project-template';
 };
 
+export type CreateProjectWithCustomTemplateErrors = {
+    /**
+     * 422 response
+     */
+    422: LimitExceededResponseBean;
+};
+
+export type CreateProjectWithCustomTemplateError = CreateProjectWithCustomTemplateErrors[keyof CreateProjectWithCustomTemplateErrors];
+
 export type EditTemplateData = {
     /**
      * The object containing the updated template details: name, description
@@ -37231,11 +38991,11 @@ export type LiveTemplateData = {
     path?: never;
     query?: {
         /**
-         * optional - The \{@link String\} containing the project key linked to the custom template to retrieve
+         * optional - The project key linked to the custom template to retrieve
          */
         projectId?: string;
         /**
-         * optional - The \{@link String\} containing the key of the custom template to retrieve
+         * optional - The key of the custom template to retrieve
          */
         templateKey?: string;
     };
@@ -37256,7 +39016,7 @@ export type RemoveTemplateData = {
     path?: never;
     query: {
         /**
-         * The \{@link String\} containing the key of the custom template to remove
+         * The key of the custom template to remove
          */
         templateKey: string;
     };
@@ -37415,13 +39175,17 @@ export type SearchProjectsData = {
          */
         status?: Array<'live' | 'archived' | 'deleted'>;
         /**
-         * EXPERIMENTAL. A list of project properties to return for the project. This parameter accepts a comma-separated list.
+         * A list of project properties to return for the project. This parameter accepts a comma-separated list.
          */
         properties?: Array<StringList>;
         /**
-         * EXPERIMENTAL. A query string used to search properties. The query string cannot be specified using a JSON object. For example, to search for the value of `nested` from `{"something":{"nested":1,"other":2}}` use `[thepropertykey].something.nested=1`. Note that the propertyQuery key is enclosed in square brackets to enable searching where the propertyQuery key includes dot (.) or equals (=) characters. Note that `thepropertykey` is only returned when included in `properties`.
+         * A query string used to search properties. The query string cannot be specified using a JSON object. For example, to search for the value of `nested` from `{"something":{"nested":1,"other":2}}` use `[thepropertykey].something.nested=1`. Note that the propertyQuery key is enclosed in square brackets to enable searching where the propertyQuery key includes dot (.) or equals (=) characters. Note that `thepropertykey` is only returned when included in `properties`.
          */
         propertyQuery?: string;
+        /**
+         * EXPERIMENTAL. Sort projects without a last issue update last when ordering by lastIssueUpdatedTime. Ignored for other orderBy fields. Requires expand=insight.
+         */
+        nullsLast?: boolean;
     };
     url: '/rest/api/3/project/search';
 };
@@ -37610,7 +39374,7 @@ export type GetProjectData = {
          */
         expand?: string;
         /**
-         * A list of project properties to return for the project. This parameter accepts a comma-separated list.
+         * A list of project properties to return for the project. This parameter accepts a comma-separated list. Note that only the properties named here are returned in `properties` in the response; that object is empty when this parameter is omitted.
          */
         properties?: Array<string>;
     };
@@ -37912,7 +39676,7 @@ export type GetProjectClassificationConfigErrors = {
      */
     401: unknown;
     /**
-     * Returned if the project is not found or the feature is disabled.
+     * Returned if the project is not found.
      */
     404: unknown;
 };
@@ -39383,10 +41147,6 @@ export type GetProjectFieldsErrors = {
      * Returned if the user does not have permission to view the projects or work types.
      */
     403: unknown;
-    /**
-     * Returned if the endpoint is not enabled via feature flag.
-     */
-    404: unknown;
 };
 
 export type GetProjectFieldsResponses = {
@@ -44563,10 +46323,6 @@ export type GetWorkflowTransitionRuleConfigurationsData = {
          */
         withTags?: Array<string>;
         /**
-         * **Deprecated:** Whether draft or published workflows are returned. If not provided, both workflow types are returned. The 'draft' parameter will be removed from this API on [November 2, 2026](https://developer.atlassian.com/cloud/jira/platform/changelog/#CHANGE-3147).
-         */
-        draft?: boolean;
-        /**
          * Use [expand](#expansion) to include additional information in the response. This parameter accepts `transition`, which, for each rule, returns information about the transition the rule is assigned to.
          */
         expand?: string;
@@ -44975,6 +46731,41 @@ export type WorkflowCapabilitiesResponses = {
 };
 
 export type WorkflowCapabilitiesResponse = WorkflowCapabilitiesResponses[keyof WorkflowCapabilitiesResponses];
+
+export type CopyWorkflowData = {
+    body: WorkflowCopyRequest;
+    path?: never;
+    query?: never;
+    url: '/rest/api/3/workflows/copy';
+};
+
+export type CopyWorkflowErrors = {
+    /**
+     * Returned if the request is not valid.
+     */
+    400: unknown;
+    /**
+     * Returned if the authentication credentials are incorrect or missing, or the caller doesn't have permissions to perform the operation.
+     */
+    401: unknown;
+    /**
+     * Returned if the workflow to copy is not found.
+     */
+    404: unknown;
+    /**
+     * Returned if another workflow configuration update task is ongoing.
+     */
+    409: unknown;
+};
+
+export type CopyWorkflowResponses = {
+    /**
+     * Returned if the request is successful.
+     */
+    200: WorkflowCreateResponse;
+};
+
+export type CopyWorkflowResponse = CopyWorkflowResponses[keyof CopyWorkflowResponses];
 
 export type CreateWorkflowsData = {
     body: WorkflowCreateRequest;
