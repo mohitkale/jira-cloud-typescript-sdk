@@ -90,7 +90,7 @@ boundaries, and error/retry behavior must have integration-level tests in
 ## 15. Documentation examples are executable specifications.
 
 Every TypeScript example in `README.md` and `examples/` must be type-checked
-(`npm run typecheck:examples`). Every imported symbol, constructor/config
+(`npm run typecheck:examples` and `npm run typecheck:readme`). Every imported symbol, constructor/config
 property, operation name, request parameter, and return-value usage must be
 real. If an example does not compile or behave correctly, the project is not
 complete. Never invent friendly aliases (e.g. `searchIssues`) unless the SDK
@@ -122,6 +122,7 @@ npm run generate        # regenerate SDK from the pinned OpenAPI source
 npm run coverage        # OpenAPI operationIds vs exported operations
 npm run typecheck       # clean TypeScript build check
 npm run typecheck:examples  # documentation examples compile
+npm run typecheck:readme    # README snippets compile
 npm run lint            # lint clean
 npm test                # unit + integration tests
 npm run build           # distributable build

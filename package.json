@@ -33,14 +33,16 @@
     "generate:force": "openapi-ts",
     "coverage": "node scripts/coverage.mjs",
     "build": "tsup",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "typecheck:examples": "tsc --noEmit -p tsconfig.examples.json",
+    "typecheck:readme": "node scripts/check-readme.mjs",
     "lint": "eslint src tests examples scripts openapi-ts.config.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "pack:check": "npm pack --dry-run",
-    "verify": "npm run generate:force && npm run coverage && npm run typecheck && npm run typecheck:examples && npm run lint && npm test && npm run build && npm pack --dry-run"
+    "verify": "npm run generate:force && npm run coverage && npm run typecheck && npm run typecheck:examples && npm run typecheck:readme && npm run lint && npm test && npm run build && npm pack --dry-run"
   },
   "repository": {
     "type": "git",
