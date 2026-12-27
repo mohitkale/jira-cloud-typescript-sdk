@@ -4,3 +4,4 @@ dist-examples-check/
 *.tgz
 .DS_Store
 coverage/
+.readme-check/

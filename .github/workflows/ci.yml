@@ -50,6 +50,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run typecheck:examples
+      - run: npm run typecheck:readme
       - run: npm run lint
       - run: npm run coverage
       - name: Generated code matches the pinned spec
