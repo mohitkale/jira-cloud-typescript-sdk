@@ -8,7 +8,7 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   minify: false,
-  target: 'node18',
+  target: 'node22',
   outExtension({ format }) {
     return { js: format === 'esm' ? '.js' : '.cjs' };
   },

@@ -52,7 +52,7 @@ is limited to client configuration, generic pagination, and error handling.
 npm install jira-cloud-v3-sdk
 ```
 
-Requires Node 18+.
+Requires Node 22 or later. CI tests Node 22, 24 and 26.
 
 ## Quickstart
 
