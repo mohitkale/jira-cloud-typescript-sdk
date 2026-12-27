@@ -19,15 +19,19 @@ export type JiraAuth =
     }
   | {
       /**
-       * Bearer credential. Accepts a Jira personal access token or an
-       * OAuth 2.0 access token — both travel as `Authorization: Bearer …`.
+       * OAuth 2.0 access token, sent as `Authorization: Bearer …`. Use it with
+       * `baseUrl: 'https://api.atlassian.com/ex/jira/{cloudId}'`.
        */
       type: 'bearer';
       token: string;
     };
 
 export interface JiraConfig {
-  /** e.g. `https://acme.atlassian.net`. Trailing slashes are trimmed. */
+  /**
+   * e.g. `https://acme.atlassian.net`, or
+   * `https://api.atlassian.com/ex/jira/{cloudId}` for OAuth and scoped API
+   * tokens. Must be a full http(s) URL. Trailing slashes are trimmed.
+   */
   baseUrl: string;
   /** Omit only for unauthenticated endpoints; Jira returns 401 otherwise. */
   auth?: JiraAuth;
@@ -48,10 +52,23 @@ export interface JiraConfig {
   axios?: AxiosInstance | AxiosStatic;
 }
 
+const BASE_URL_HINT = 'JiraConfig.baseUrl must be a full URL such as https://acme.atlassian.net';
+
+/** Trim and validate, so a bad value fails here and not on the first request. */
 export function normalizeBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '');
-  if (trimmed === '') {
-    throw new Error('JiraConfig.baseUrl must be a non-empty URL.');
+  if (!URL.canParse(trimmed)) throw new Error(`${BASE_URL_HINT}.`);
+
+  // The messages never repeat the value, because it may contain credentials.
+  const url = new URL(trimmed);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error(`${BASE_URL_HINT}, starting with https:// or http://.`);
+  }
+  if (url.username !== '' || url.password !== '') {
+    throw new Error(`${BASE_URL_HINT}. Pass credentials in JiraConfig.auth, not in the URL.`);
+  }
+  if (/[?#]/.test(trimmed)) {
+    throw new Error(`${BASE_URL_HINT}, without a query string or fragment.`);
   }
   return trimmed;
 }
@@ -99,17 +116,19 @@ export function createJiraClient(config: JiraConfig): Client {
 /**
  * Change auth (or any subset of config) on an existing client. Subsequent
  * generated requests use the new values — credential rotation without
- * rebuilding the client.
+ * rebuilding the client. Omitted fields keep their value; `auth: null` removes
+ * the credentials.
  */
 export function updateJiraClient(
   client: Client,
-  patch: Partial<Pick<JiraConfig, 'auth' | 'headers' | 'timeout' | 'throwOnError'>> & {
+  patch: Partial<Pick<JiraConfig, 'headers' | 'timeout' | 'throwOnError'>> & {
+    auth?: JiraAuth | null;
     baseUrl?: string;
   },
 ): void {
   client.setConfig({
     ...(patch.baseUrl !== undefined ? { baseURL: normalizeBaseUrl(patch.baseUrl) } : {}),
-    ...(patch.auth !== undefined ? { auth: resolveAuthCallback(patch.auth) } : {}),
+    ...(patch.auth !== undefined ? { auth: resolveAuthCallback(patch.auth ?? undefined) } : {}),
     ...(patch.headers !== undefined ? { headers: patch.headers } : {}),
     ...(patch.timeout !== undefined ? { timeout: patch.timeout } : {}),
     ...(patch.throwOnError !== undefined ? { throwOnError: patch.throwOnError } : {}),

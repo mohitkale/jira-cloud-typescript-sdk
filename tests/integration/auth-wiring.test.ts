@@ -83,6 +83,34 @@ describe('authentication wiring', () => {
     expect(headers[1]).toBe('Bearer rotated-token');
   });
 
+  it('auth: null removes the credentials from later requests', async () => {
+    const { client, transport } = testClient(() => ({ status: 200, body: {} }));
+    await getIssue({ client, path: { issueIdOrKey: 'PROJ-1' } });
+
+    updateJiraClient(client, { auth: null });
+    await getIssue({ client, path: { issueIdOrKey: 'PROJ-1' } });
+
+    const headers = transport.requests.map((request) => request.headers['Authorization']);
+    expect(headers[0]).toMatch(/^Basic /);
+    expect(headers[1]).toBeUndefined();
+  });
+
+  it('auth: undefined keeps the credentials', async () => {
+    const { client, transport } = testClient(() => ({ status: 200, body: {} }));
+    updateJiraClient(client, { auth: undefined, timeout: 1000 });
+    await getIssue({ client, path: { issueIdOrKey: 'PROJ-1' } });
+
+    expect(transport.requests[0]?.headers['Authorization']).toMatch(/^Basic /);
+  });
+
+  it('a bad base URL is rejected on update and leaves the client working', async () => {
+    const { client, transport } = testClient(() => ({ status: 200, body: {} }));
+    expect(() => updateJiraClient(client, { baseUrl: 'acme.atlassian.net' })).toThrow(/baseUrl/);
+    await getIssue({ client, path: { issueIdOrKey: 'PROJ-1' } });
+
+    expect(transport.requests[0]?.url).toContain(BASE_URL);
+  });
+
   it('generated operations use the client passed per call', async () => {
     const first = testClient(() => ({ status: 200, body: { key: 'ONE' } }), {
       baseUrl: 'https://one.atlassian.net',
